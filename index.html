@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+
+<html lang="ko">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>마감 다이어리 🌟</title>
+
+
+
+<style>
+
+:root{
+
+  --pink:#f2d8dc;
+
+  --pinkdark:#c9a0aa;
+
+  --bg:#faf8f9;
+
+  --text:#5a5060;
+
+  --sub:#9b94a0;
+
+  --urgent:#d4727e;
+
+  --soon:#c4a85a;
+
+  --ok:#7aab8a;
+
+}
+
+
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{font-family:sans-serif;background:var(--bg);color:var(--text);}
+
+
+
+.header{
+
+  padding:18px;
+
+  display:flex;
+
+  justify-content:space-between;
+
+  font-weight:bold;
+
+  font-size:18px;
+
+}
+
+
+
+.add{
+
+  background:var(--pinkdark);
+
+  color:white;
+
+  border:none;
+
+  border-radius:50%;
+
+  width:36px;height:36px;
+
+}
+
+
+
+.list{padding:16px;}
+
+
+
+.card{
+
+  background:white;
+
+  border-radius:14px;
+
+  padding:14px;
+
+  margin-bottom:10px;
+
+  box-shadow:0 2px 10px rgba(0,0,0,0.05);
+
+}
+
+
+
+.done{opacity:0.5;text-decoration:line-through;}
+
+
+
+.title{font-weight:bold;margin-bottom:6px;}
+
+.date{font-size:12px;color:var(--sub);margin-bottom:6px;}
+
+
+
+.count{font-weight:bold;margin-bottom:6px;}
+
+
+
+.progress{
+
+  height:4px;
+
+  background:#eee;
+
+  border-radius:4px;
+
+  overflow:hidden;
+
+}
+
+.fill{height:100%;}
+
+
+
+button{
+
+  margin-top:6px;
+
+  margin-right:4px;
+
+  padding:4px 8px;
+
+  border:none;
+
+  border-radius:6px;
+
+}
+
+
+
+.overlay{
+
+  position:fixed;
+
+  inset:0;
+
+  background:rgba(0,0,0,0.4);
+
+  display:none;
+
+  align-items:center;
+
+  justify-content:center;
+
+}
+
+
+
+.sheet{
+
+  background:white;
+
+  padding:20px;
+
+  border-radius:16px;
+
+  width:90%;
+
+  max-width:400px;
+
+}
+
+
+
+input,select{
+
+  width:100%;
+
+  margin-bottom:10px;
+
+  padding:8px;
+
+}
+
+</style>
+
+</head>
+
+
+
+<body>
+
+
+
+<div class="header">
+
+  마감 다이어리 🌟
+
+  <button class="add" onclick="openSheet()">+</button>
+
+</div>
+
+
+
+<div class="list" id="list"></div>
+
+
+
+<div class="overlay" id="overlay">
+
+  <div class="sheet">
+
+    <input id="title" placeholder="제목">
+
+    <input type="datetime-local" id="date">
+
+    <input type="datetime-local" id="start">
+
+    <select id="notify">
+
+      <option value="1h">1시간 전</option>
+
+      <option value="1d">하루 전</option>
+
+    </select>
+
+    <button onclick="add()">추가</button>
+
+  </div>
+
+</div>
+
+
+
+<script>
+
+let items = JSON.parse(localStorage.getItem('d')||'[]');
+
+
+
+function save(){localStorage.setItem('d',JSON.stringify(items));}
+
+
+
+function openSheet(){
+
+  document.getElementById('overlay').style.display='flex';
+
+}
+
+
+
+function add(){
+
+  const title=titleEl.value;
+
+  const date=dateEl.value;
+
+  const start=startEl.value;
+
+  const notify=notifyEl.value;
+
+
+
+  if(!title||!date)return alert('입력해');
+
+
+
+  items.unshift({
+
+    id:Date.now(),
+
+    title,
+
+    date,
+
+    start:start||null,
+
+    notify,
+
+    done:false,
+
+    notified:false
+
+  });
+
+
+
+  save(); render();
+
+  overlay.style.display='none';
+
+}
+
+
+
+function toggle(id){
+
+  const i=items.find(x=>x.id==id);
+
+  i.done=!i.done;
+
+  i.notified=false;
+
+  save(); render();
+
+}
+
+
+
+function del(id){
+
+  items=items.filter(x=>x.id!=id);
+
+  save(); render();
+
+}
+
+
+
+function status(i){
+
+  if(i.done)return 'done';
+
+  const diff=new Date(i.date)-Date.now();
+
+  if(diff<86400000)return 'urgent';
+
+  if(diff<3*86400000)return 'soon';
+
+  return 'ok';
+
+}
+
+
+
+function count(i){
+
+  if(i.done)return '완료';
+
+  const diff=new Date(i.date)-Date.now();
+
+  const h=Math.floor(diff/3600000);
+
+  const d=Math.floor(h/24);
+
+  if(d>0)return d+'일 남음';
+
+  return h+'시간 남음';
+
+}
+
+
+
+function progress(i){
+
+  if(!i.start)return null;
+
+  const s=new Date(i.start);
+
+  const e=new Date(i.date);
+
+  return Math.min(100,Math.max(0,(Date.now()-s)/(e-s)*100));
+
+}
+
+
+
+function color(s){
+
+  if(s==='urgent')return 'var(--urgent)';
+
+  if(s==='soon')return 'var(--soon)';
+
+  return 'var(--ok)';
+
+}
+
+
+
+function render(){
+
+  list.innerHTML=items.map(i=>{
+
+    const s=status(i);
+
+    const p=progress(i);
+
+
+
+    return `
+
+    <div class="card ${i.done?'done':''}">
+
+      <div class="title">${i.title}</div>
+
+      <div class="date">${new Date(i.date).toLocaleString()}</div>
+
+      <div class="count" style="color:${color(s)}">${count(i)}</div>
+
+
+
+      ${p!==null?`
+
+      <div class="progress">
+
+        <div class="fill" style="width:${p}%;background:${color(s)}"></div>
+
+      </div>`:''}
+
+
+
+      <button onclick="toggle(${i.id})">완료</button>
+
+      <button onclick="del(${i.id})">삭제</button>
+
+    </div>`;
+
+  }).join('');
+
+}
+
+
+
+function notifyCheck(){
+
+  if(Notification.permission!=='granted')return;
+
+
+
+  items.forEach(i=>{
+
+    if(i.done||i.notified)return;
+
+
+
+    const diff=new Date(i.date)-Date.now();
+
+
+
+    if(
+
+      (i.notify==='1h'&&diff<3600000&&diff>0)||
+
+      (i.notify==='1d'&&diff<86400000&&diff>0)
+
+    ){
+
+      new Notification("마감 🌟",{body:i.title});
+
+      i.notified=true;
+
+      save();
+
+    }
+
+  });
+
+}
+
+
+
+if("Notification"in window){
+
+  Notification.requestPermission();
+
+}
+
+
+
+setInterval(notifyCheck,60000);
+
+
+
+const titleEl=document.getElementById('title');
+
+const dateEl=document.getElementById('date');
+
+const startEl=document.getElementById('start');
+
+const notifyEl=document.getElementById('notify');
+
+const overlay=document.getElementById('overlay');
+
+const list=document.getElementById('list');
+
+
+
+render();
+
+</script>
+
+
+
+</body>
+
+</html>
